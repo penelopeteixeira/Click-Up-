@@ -18,7 +18,7 @@ A chave *publishable* que está em `js/config.js` pode ficar pública. A chave *
 
 1. Em <https://console.cloud.google.com/auth/clients>, crie um projeto. Se ele pedir para configurar o app, use o nome "Click Upê", o seu e-mail e o público **External**.
 2. Crie um cliente do tipo **Web application**. Em **Authorized redirect URIs**, coloque:
-   `https://wwxhynbwxgbjbvsbjfki.supabase.co/auth/v1/callback`
+   `https://wwxhynbwxgbjbvsbjfki.supabase.co/auth/v1/callbaq\ck`
 3. Copie o **Client ID** e o **Client Secret**.
 4. No [Supabase](https://supabase.com/dashboard/project/wwxhynbwxgbjbvsbjfki/auth/providers), abra **Google**, ative, cole os dois e salve.
 

@@ -187,6 +187,7 @@
     }
     desenhar();
     recarregar();
+    if (ok && registro) seguirSeAcabou(tarefa.status);
   }
 
   async function desfazer(registro) {
@@ -205,10 +206,10 @@
   const visualizacao = () =>
     estado.visualizacoes.find((v) => v.id === estado.abaAtual) || estado.visualizacoes[0];
 
-  // O formato é lembrado por aparelho: dá para usar quadro no PC e lista no celular.
+  // O formato é lembrado por aparelho. No celular começa em quadro, com um status ao lado do outro.
   const chaveDoFormato = () => `click-upe-formato-${visualizacao().id}`;
   const formato = () =>
-    localStorage.getItem(chaveDoFormato()) || (telaPequena.matches ? 'lista' : visualizacao().tipo);
+    localStorage.getItem(chaveDoFormato()) || (telaPequena.matches ? 'quadro' : visualizacao().tipo);
 
   const aparece = (t) =>
     Regras.passaNoFiltro(t, visualizacao().filtros, hoje()) &&
@@ -412,12 +413,12 @@
     esconderPrevia();
 
     area.className = formato();
-    const colunas = Regras.statusVisiveis(visualizacao().filtros).map((s) => {
+    const grupos = Regras.statusVisiveis(visualizacao().filtros).map((s) => {
       const tarefas = doStatus(s.id).filter(aparece);
       return montarGrupo(s, tarefas.map(montarCartao), montarNovaRapida(s));
     });
     const feito = { id: 'feito', nome: 'Feito hoje', cor: '#1fbf6b' };
-    area.replaceChildren(...colunas, montarGrupo(feito, estado.feitas.map(montarFeita)));
+    area.replaceChildren(...grupos, montarGrupo(feito, estado.feitas.map(montarFeita)));
 
     for (const lista of area.querySelectorAll('.cartoes')) {
       lista.scrollTop = rolagens.get(lista.dataset.status) || 0;
@@ -430,7 +431,43 @@
       campo?.focus({ preventScroll: true });
       campo?.setSelectionRange(digitando.inicio, digitando.fim);
     }
+    if (destino) rolarAteDestino(); // o desenho novo interrompe a rolagem, então retoma
   }
+
+  // ---------- Celular: acabou a coluna, vai para a próxima ----------
+
+  let destino = null;
+  let relogioDoDestino;
+  const colunas = () => [...document.querySelectorAll('#grupos .cartoes')];
+  const colunaNaTela = () => colunas().find((c) => {
+    const r = c.getBoundingClientRect();
+    return r.left < innerWidth / 2 && r.right > innerWidth / 2;
+  });
+
+  function seguirSeAcabou(status) {
+    if (!telaPequena.matches || formato() !== 'quadro') return;
+    // Um respiro para o confete. Se nesse tempo a pessoa saiu da coluna, não mexe na tela.
+    setTimeout(() => {
+      const atual = colunaNaTela();
+      if (editor.open || arrastando || atual?.dataset.status !== status || atual.children.length) return;
+      const seguintes = colunas().slice(colunas().indexOf(atual) + 1);
+      const proxima = seguintes.find((c) => c.dataset.status !== 'feito' && c.children.length) || seguintes.at(-1);
+      destino = proxima.dataset.status;
+      rolarAteDestino();
+      clearTimeout(relogioDoDestino);
+      relogioDoDestino = setTimeout(largarDestino, 1500);
+    }, 600);
+  }
+
+  function rolarAteDestino() {
+    const area = $('#grupos');
+    const coluna = colunas().find((c) => c.dataset.status === destino)?.closest('.grupo');
+    if (!coluna) return;
+    const r = coluna.getBoundingClientRect();
+    // scrollTo, e não scrollBy: o relativo para em cada coluna do caminho, mesmo vazia.
+    area.scrollTo({ left: area.scrollLeft + r.left + r.width / 2 - innerWidth / 2, behavior: 'smooth' });
+  }
+  function largarDestino() { destino = null; }
 
   function montarGrupo(status, cartoes, rodape) {
     const lista = el('div', { className: 'cartoes' }, ...cartoes);
@@ -701,7 +738,7 @@
     desenhar();
   });
   document.addEventListener('scroll', esconderPrevia, true);
-  document.addEventListener('pointerdown', esconderPrevia);
+  document.addEventListener('pointerdown', () => { esconderPrevia(); largarDestino(); });
   telaPequena.addEventListener('change', desenhar);
 
   // Ao voltar para a página ou virar a meia-noite com ela aberta, atualiza tudo.

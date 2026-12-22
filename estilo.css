@@ -78,14 +78,11 @@ header { display: flex; gap: 8px; align-items: center; padding: 8px 12px; }
 #recado { position: fixed; z-index: 60; left: 50%; bottom: 20px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); display: flex; gap: 12px; align-items: center; background: #333; border: 1px solid #666; border-radius: 10px; padding: 10px 14px; box-shadow: 0 6px 24px #000a; }
 
 @media (max-width: 700px) {
-  .quadro { scroll-snap-type: x mandatory; }
+  .quadro { scroll-snap-type: x mandatory; overscroll-behavior-x: contain; }
   .quadro.arrastando { scroll-snap-type: none; }
-  .quadro .grupo { flex-basis: 86vw; scroll-snap-align: center; }
+  .quadro .grupo { flex-basis: 86vw; scroll-snap-align: center; scroll-snap-stop: always; }
   header h1 { display: none; }
   #busca { margin-left: 0; max-width: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .cartao.saindo { animation-duration: .01s; }
 }
 /* No computador, "Feito hoje" fica sempre à vista para receber as tarefas arrastadas. */
 @media (min-width: 701px) {

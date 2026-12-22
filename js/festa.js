@@ -1,4 +1,5 @@
 // A comemoração de cada tarefa concluída.
+// Aparece mesmo com "remover animações" ou economia de bateria no celular: a festa é parte do site.
 const Festa = (() => {
   const FRASES = [
     'Feito! 🎉',
@@ -11,7 +12,7 @@ const Festa = (() => {
   ];
   const CORES = ['#ff6b1a', '#c800e0', '#3f8cff', '#1fbf6b', '#ffc53d', '#ff5c9a'];
   const sortear = (lista) => lista[Math.floor(Math.random() * lista.length)];
-  const base = { colors: CORES, disableForReducedMotion: true, zIndex: 9999 };
+  const base = { colors: CORES, zIndex: 9999 };
 
   const explosao = (origin) => {
     confetti({ ...base, origin, particleCount: 90, spread: 80, startVelocity: 38 });
@@ -38,8 +39,12 @@ const Festa = (() => {
     const origem = r
       ? { x: limitar((r.left + r.width / 2) / innerWidth), y: limitar((r.top + r.height / 2) / innerHeight) }
       : { x: 0.5, y: 0.6 };
-    sortear([explosao, canhoes, estrelas, emojis])(origem);
-    navigator.vibrate?.(40);
+    try {
+      sortear([explosao, canhoes, estrelas, emojis])(origem);
+      navigator.vibrate?.(40);
+    } catch (erro) {
+      console.warn('A festa falhou, mas a tarefa é concluída do mesmo jeito.', erro);
+    }
     return sortear(FRASES);
   }
 
