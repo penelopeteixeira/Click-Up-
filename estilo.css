@@ -44,20 +44,20 @@ header { display: flex; gap: 8px; align-items: center; padding: 8px 12px; }
 .lista .grupo { max-width: 900px; margin: 0 auto 14px; }
 
 .cartao { display: flex; gap: 4px; align-items: flex-start; background: #242424; border: 1px solid #3a3a3a; border-radius: 8px; margin-bottom: 8px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.cartao .miolo { flex: 1; min-width: 0; padding: 10px 10px 10px 0; cursor: pointer; }
+.cartao .miolo { flex: 1; min-width: 0; padding: 10px; cursor: pointer; }
 .cartao .titulo { all: unset; cursor: pointer; overflow-wrap: anywhere; }
 .cartao .titulo:focus-visible { outline: 2px solid #9d8bff; }
-.detalhes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; font-size: .82rem; color: #bbb; }
+.detalhes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; font-size: .82rem; color: #bbb; }
 .detalhes:empty { display: none; }
 .etiqueta { background: #3b2a66; color: #e4dbff; border-radius: 4px; padding: 0 6px; }
-.concluir { flex: none; width: 44px; height: 44px; padding: 0; border: 0; background: none; display: grid; place-items: center; }
-.concluir::before { content: '✓'; width: 22px; height: 22px; border: 2px solid #888; border-radius: 50%; color: transparent; font-size: 14px; line-height: 18px; text-align: center; }
-.concluir:hover::before { border-color: #1fbf6b; color: #1fbf6b; }
 .ver-descricao { padding: 2px 8px; }
+.done { margin-left: auto; padding: 3px 9px; background: none; border-color: #444; color: #bbb; }
+.done:hover { border-color: #1fbf6b; color: #fff; }
+@media (pointer: coarse) { .done { padding: 8px 12px; } }
 .cartao.feita { opacity: .75; padding: 8px 10px; align-items: center; }
 .cartao.feita .titulo { flex: 1; min-width: 0; text-decoration: line-through; cursor: default; }
 .cartao.saindo { pointer-events: none; animation: saindo .55s ease-in forwards; }
-.cartao.saindo .concluir::before { background: #1fbf6b; border-color: #1fbf6b; color: #fff; }
+.cartao.saindo .done { background: #1fbf6b; border-color: #1fbf6b; color: #fff; }
 .sortable-ghost { opacity: .35; }
 @keyframes saindo {
   30% { transform: scale(1.06) rotate(-1.5deg); background: #17462e; opacity: 1; }
@@ -83,8 +83,4 @@ header { display: flex; gap: 8px; align-items: center; padding: 8px 12px; }
   .quadro .grupo { flex-basis: 86vw; scroll-snap-align: center; scroll-snap-stop: always; }
   header h1 { display: none; }
   #busca { margin-left: 0; max-width: none; }
-}
-/* No computador, "Feito hoje" fica sempre à vista para receber as tarefas arrastadas. */
-@media (min-width: 701px) {
-  .quadro .grupo:last-child { position: sticky; right: -12px; z-index: 2; flex-basis: 240px; box-shadow: -10px 0 16px #111; }
 }

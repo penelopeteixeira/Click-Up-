@@ -18,7 +18,7 @@ A chave *publishable* que está em `js/config.js` pode ficar pública. A chave *
 
 1. Em <https://console.cloud.google.com/auth/clients>, crie um projeto. Se ele pedir para configurar o app, use o nome "Click Upê", o seu e-mail e o público **External**.
 2. Crie um cliente do tipo **Web application**. Em **Authorized redirect URIs**, coloque:
-   `https://wwxhynbwxgbjbvsbjfki.supabase.co/auth/v1/callbaq\ck`
+   `https://wwxhynbwxgbjbvsbjfki.supabase.co/auth/v1/callback`
 3. Copie o **Client ID** e o **Client Secret**.
 4. No [Supabase](https://supabase.com/dashboard/project/wwxhynbwxgbjbvsbjfki/auth/providers), abra **Google**, ative, cole os dois e salve.
 
@@ -35,6 +35,10 @@ Se o Google disser que o app está em teste, inclua o seu e-mail em **Audience >
 No plano gratuito do GitHub, o Pages exige repositório público. O código fica visível, mas as tarefas não: elas ficam só no banco.
 
 Pronto: abra o endereço no computador e no celular e entre com a mesma conta.
+
+## Usar como app no celular
+
+No Chrome do Android, abra o site e toque em **⋮ > Adicionar à tela inicial > Instalar**. Pelo ícone, ele abre sem a barra de URL. O nome, o ícone e as cores ficam em `manifest.webmanifest` e `icones/`.
 
 ## Regras das rotinas
 

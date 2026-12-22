@@ -481,10 +481,6 @@
   function montarCartao(t) {
     const prioridade = PRIORIDADES.find((p) => p.id === t.prioridade);
     const cartao = el('article', { className: 'cartao' },
-      el('button', {
-        type: 'button', className: 'concluir', 'aria-label': `Concluir ${t.titulo}`,
-        onclick: (e) => concluir(t, e.currentTarget),
-      }),
       el('div', { className: 'miolo', onclick: () => abrirEditor(t) },
         el('button', { type: 'button', className: 'titulo', textContent: t.titulo }),
         el('div', { className: 'detalhes' },
@@ -499,6 +495,10 @@
             onfocus: (e) => { if (e.currentTarget.matches(':focus-visible')) mostrarPrevia(e.currentTarget, t.descricao); },
             onblur: esconderPrevia,
             onclick: (e) => { e.stopPropagation(); mostrarPrevia(e.currentTarget, t.descricao); },
+          }),
+          el('button', {
+            type: 'button', className: 'done', textContent: 'Done ✅', 'aria-label': `Done: ${t.titulo}`,
+            onclick: (e) => { e.stopPropagation(); concluir(t, e.currentTarget); },
           }),
         ),
       ),
