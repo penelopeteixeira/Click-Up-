@@ -12,10 +12,10 @@ Tarefas pessoais no computador e no celular, com a mesma conta Google nos dois.
 - **Criar:** escreva em **+ tarefa**, no fim de uma coluna, e tecle Enter. Para preencher tudo de uma vez, use **+ Nova** (no celular, o **+** roxo).
 - **Editar ou excluir:** clique na tarefa.
 - **Mudar de status:** arraste para outra coluna. No celular, segure um instante antes de arrastar.
-- **Concluir:** use **Done ✅** ou arraste para **Feito hoje**. Se foi sem querer, clique em **Desfazer**.
+- **Concluir:** use **Done ✅** ou arraste para **Feito**. Se foi sem querer, clique em **Desfazer**.
 - **Ler a descrição:** passe o mouse no **≡** da tarefa ou, no celular, toque nele.
 
-**Feito hoje** mostra só o que foi concluído no dia e esvazia à meia-noite.
+**Feito** mostra só o que foi concluído no dia e esvazia à meia-noite.
 
 ## Rotinas
 
