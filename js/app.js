@@ -450,7 +450,7 @@
       const tarefas = doStatus(s.id).filter(aparece);
       return montarGrupo(s, tarefas.map(montarCartao), montarNovaRapida(s));
     });
-    const feito = { id: 'feito', nome: 'Feito hoje', cor: '#1fbf6b' };
+    const feito = { id: 'feito', nome: 'Feito', cor: '#1fbf6b' };
     area.replaceChildren(...grupos, montarGrupo(feito, estado.feitas.map(montarFeita)));
 
     for (const lista of area.querySelectorAll('.cartoes')) {
