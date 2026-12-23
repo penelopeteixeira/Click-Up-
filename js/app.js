@@ -256,23 +256,56 @@
     desenharGrupos();
   }
 
+  let abaMostrada = '';
+
   function desenharAbas() {
-    const rolagem = $('#abas').scrollLeft;
-    $('#abas').replaceChildren(
+    const abas = $('#abas');
+    const rolagem = abas.scrollLeft;
+    abas.replaceChildren(
       ...estado.visualizacoes.map((v) => el('button', {
-        type: 'button', textContent: v.nome, 'aria-current': v === visualizacao() && 'page',
+        type: 'button', textContent: v.nome, title: v.nome, 'aria-current': v === visualizacao() && 'page',
         onclick: () => abrirAba(v.id),
       })),
-      el('button', { type: 'button', textContent: '+ Visualização', onclick: novaVisualizacao }),
+      el('button', { type: 'button', className: 'nova-aba', textContent: '+', title: 'Nova visualização', 'aria-label': 'Nova visualização', onclick: novaVisualizacao }),
     );
-    $('#abas').scrollLeft = rolagem;
+    abas.scrollLeft = rolagem;
+    // Só ao trocar ou renomear a aba, para não desfazer a rolagem de quem está procurando outra.
+    const aberta = `${visualizacao().id} ${visualizacao().nome}`;
+    if (aberta !== abaMostrada && abas.clientWidth) {
+      abaMostrada = aberta;
+      abas.querySelector('[aria-current]').scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+    marcarAbasEscondidas();
   }
+
+  // As pontas da faixa esmaecem quando há mais abas para aquele lado.
+  function marcarAbasEscondidas() {
+    const abas = $('#abas');
+    abas.classList.toggle('mais-antes', abas.scrollLeft > 1);
+    abas.classList.toggle('mais-depois', abas.scrollLeft + abas.clientWidth < abas.scrollWidth - 1);
+  }
+
+  $('#abas').addEventListener('scroll', marcarAbasEscondidas, { passive: true });
+  window.addEventListener('resize', marcarAbasEscondidas);
+  // A roda comum do mouse só rola na vertical; sobre as abas, ela anda para os lados.
+  $('#abas').addEventListener('wheel', (e) => {
+    const abas = e.currentTarget;
+    if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || abas.scrollWidth <= abas.clientWidth) return;
+    e.preventDefault();
+    abas.scrollLeft += e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY;
+  }, { passive: false });
 
   function desenharFerramentas() {
     const quadro = formato() === 'quadro';
-    $('#botao-formato').textContent = quadro ? 'Ver como lista' : 'Ver como quadro';
+    const nomear = (botao, nome) => { botao.title = nome; botao.setAttribute('aria-label', nome); };
+    const formatoAoClicar = quadro ? 'lista' : 'quadro';
+    nomear($('#botao-formato'), `Ver como ${formatoAoClicar}`);
+    $('#botao-formato').dataset.para = formatoAoClicar;
+    $('#botao-formato span').textContent = quadro ? 'Lista' : 'Quadro';
     const n = Regras.contarRegras(visualizacao().filtros);
-    $('#botao-filtros').textContent = n === 1 ? '1 filtro' : `${n || 'Sem'} filtros`;
+    nomear($('#botao-filtros'), n === 1 ? '1 filtro' : `${n || 'Sem'} filtros`);
+    $('#botao-filtros b').textContent = n || '';
+    $('#botao-filtros span').textContent = n === 1 ? 'filtro' : 'filtros';
     $('#botao-filtros').setAttribute('aria-expanded', String(!$('#painel-filtros').hidden));
   }
 
@@ -782,6 +815,7 @@
     Object.assign(estado, { tarefas: [], feitas: [], visualizacoes: [], rascunhos: {}, dia: null });
     $('#grupos').replaceChildren();
     if (editor.open) editor.close();
+    $('#menu').open = false;
     $('#tela-app').hidden = true;
     $('#tela-entrar').hidden = false;
     $('#erro-entrar').textContent = erro;
@@ -807,7 +841,7 @@
       });
       if (error) $('#erro-entrar').textContent = 'Não consegui abrir o login do Google. Tente de novo.';
     });
-    $('#botao-sair').hidden = false;
+    $('#menu').hidden = false;
     $('#botao-sair').addEventListener('click', () => cliente.auth.signOut({ scope: 'local' }));
 
     // Chamar o Supabase dentro deste aviso trava a biblioteca, por isso o setTimeout.

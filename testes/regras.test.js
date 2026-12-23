@@ -55,7 +55,7 @@ test('último dia do mês a cada 2 meses', () => {
 test('mensal não feita espera em atraso, sem pular o mês', () => {
   const t = tarefa({ status: 'programada', data: '2026-12-09', recorrencia: { tipo: 'meses', intervalo: 1, semana: 2, diaSemana: 3 } });
   assert.equal(R.passouDoDia(t, HOJE), false);
-  assert.equal(R.passaNoFiltro(t, R.VISUALIZACOES_INICIAIS[0].filtros, HOJE), true);
+  assert.equal(R.passaNoFiltro(t, R.VISUALIZACOES_INICIAIS.find((v) => v.nome === 'To-day').filtros, HOJE), true);
   assert.equal(R.proximaAoConcluir(t, HOJE), '2027-01-13');
   assert.deepEqual(R.ajustarParaStatus(t, 'programada', HOJE), { data: t.data, recorrencia: t.recorrencia });
 });
@@ -84,7 +84,7 @@ test('entrar em rotina ganha data e recorrência', () => {
   assert.deepEqual(R.ajustarParaStatus(nova, 'backlog', HOJE), {});
 });
 test('filtro To-day', () => {
-  const { filtros } = R.VISUALIZACOES_INICIAIS[0];
+  const { filtros } = R.VISUALIZACOES_INICIAIS.find((v) => v.nome === 'To-day');
   const passa = (mais) => R.passaNoFiltro(tarefa(mais), filtros, HOJE);
   assert.equal(passa(), true);
   assert.equal(passa({ data: '2026-12-23' }), false);

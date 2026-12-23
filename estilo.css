@@ -14,14 +14,34 @@ button.principal { background: #5b3df5; border-color: #5b3df5; color: #fff; }
 
 #tela-app { height: 100dvh; display: flex; flex-direction: column; }
 #aviso-teste { margin: 0; padding: 6px 12px; background: #4a3a00; font-size: .85rem; }
-header { display: flex; gap: 8px; align-items: center; padding: 8px 12px; }
-#busca { flex: 1; min-width: 0; max-width: 420px; margin-left: auto; }
-#abas { display: flex; gap: 4px; padding: 0 12px; overflow-x: auto; flex: none; border-bottom: 1px solid #333; }
-#abas button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; white-space: nowrap; color: #bbb; }
-#abas button[aria-current] { border-color: #fff; color: #fff; font-weight: 600; }
-#ferramentas { display: flex; gap: 8px; padding: 8px 12px; }
+/* Tudo em uma linha, para sobrar altura para as tarefas. */
+header { position: relative; flex: none; display: flex; gap: 6px; align-items: center; padding: 6px 12px; border-bottom: 1px solid #333; }
+header h1 { margin-right: 10px; }
+header button, #busca { padding: 5px 10px; }
+#abas { --antes: 0px; --depois: 0px; display: flex; gap: 2px; overflow-x: auto; min-width: 0; scrollbar-width: none; overscroll-behavior-x: contain; scroll-padding: 0 60px 0 28px;
+  mask-image: linear-gradient(to right, transparent, #000 var(--antes), #000 calc(100% - var(--depois)), transparent); }
+#abas.mais-antes { --antes: 28px; }
+#abas button { flex: none; max-width: 200px; overflow: hidden; text-overflow: ellipsis; border: 0; background: none; white-space: nowrap; color: #bbb; }
+/* O + fica sempre à vista, e as abas passam por baixo dele. */
+#abas .nova-aba { position: sticky; right: 0; background: #111; }
+#abas.mais-depois .nova-aba { box-shadow: -10px 0 12px 4px #111; }
+#abas button[aria-current] { background: #2c2c2c; color: #fff; font-weight: 600; }
+.ferramenta { flex: none; display: flex; gap: 6px; align-items: center; border-color: transparent; background: none; color: #bbb; }
+#botao-formato { margin-left: 6px; }
+.ferramenta:hover, .ferramenta[aria-expanded=true] { background: #2c2c2c; color: #fff; }
+.ferramenta svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+[data-para=lista] .icone-quadro, [data-para=quadro] .icone-lista { display: none; }
+#busca { flex: 0 0 clamp(150px, 17vw, 260px); min-width: 0; margin-left: auto; }
+#botao-nova { flex: none; white-space: nowrap; }
+#menu { position: relative; flex: none; }
+#menu summary { list-style: none; cursor: pointer; padding: 5px 10px; border-radius: 6px; color: #bbb; }
+#menu summary::-webkit-details-marker { display: none; }
+#menu button { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; padding: 10px 20px; }
 
-#painel-filtros { flex: none; padding: 0 12px 12px; max-height: 55dvh; overflow-y: auto; display: grid; gap: 8px; }
+/* Janela estreita: os ícones bastam, e as abas não são cortadas. */
+@media (max-width: 900px) { .ferramenta span { display: none; } }
+
+#painel-filtros { flex: none; padding: 10px 12px; max-height: 55dvh; overflow-y: auto; display: grid; gap: 8px; }
 .grupo-filtro { border: 1px solid #444; border-radius: 8px; padding: 8px; display: grid; gap: 8px; }
 .regra { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .regra + .regra { border-top: 1px solid #333; padding-top: 8px; }
@@ -81,6 +101,19 @@ header { display: flex; gap: 8px; align-items: center; padding: 8px 12px; }
   .quadro { scroll-snap-type: x mandatory; overscroll-behavior-x: contain; }
   .quadro.arrastando { scroll-snap-type: none; }
   .quadro .grupo { flex-basis: 86vw; scroll-snap-align: center; scroll-snap-stop: always; }
-  header h1 { display: none; }
-  #busca { margin-left: 0; max-width: none; }
+  header { gap: 2px; padding: 6px 8px; }
+  header h1, .ferramenta span, #botao-nova span { display: none; }
+  header button, #menu summary { min-width: 40px; min-height: 40px; }
+  .ferramenta { justify-content: center; gap: 3px; padding: 5px 8px; }
+  #menu summary { display: grid; place-content: center; padding: 0; min-width: 32px; }
+  #abas { margin-right: auto; scroll-padding: 0 8px; }
+  #abas.mais-depois { --depois: 28px; }
+  #abas button { max-width: 120px; }
+  /* Sem espaço para fixar o +: ele fica no fim da faixa. */
+  #abas .nova-aba { position: static; box-shadow: none; }
+  /* A busca é só uma lupa e se abre por cima da barra ao tocar. */
+  #botao-formato { margin-left: 0; }
+  #busca { flex: 0 0 40px; height: 40px; margin: 0; padding: 0 0 0 40px; border-color: transparent; cursor: pointer;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23bbb' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='9' cy='9' r='5.5'/%3E%3Cpath d='M13.2 13.2 17 17'/%3E%3C/svg%3E") 10px center / 20px no-repeat; }
+  #busca:focus, #busca:not(:placeholder-shown) { position: absolute; z-index: 5; inset: 6px 8px; width: auto; border-color: #555; background-color: #1d1d1d; cursor: text; }
 }

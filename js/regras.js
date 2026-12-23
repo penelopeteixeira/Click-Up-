@@ -214,10 +214,11 @@ const Regras = (() => {
   const contarRegras = (filtros) => filtros.grupos.reduce((n, g) => n + g.regras.length, 0);
 
   const VISUALIZACOES_INICIAIS = [
+    { nome: 'Tudo', tipo: 'lista', ordem: 1, filtros: { juncao: 'e', grupos: [] } },
     {
       nome: 'To-day',
       tipo: 'quadro',
-      ordem: 1,
+      ordem: 2,
       filtros: {
         juncao: 'e',
         grupos: [
@@ -236,7 +237,6 @@ const Regras = (() => {
         ],
       },
     },
-    { nome: 'Tudo', tipo: 'lista', ordem: 2, filtros: { juncao: 'e', grupos: [] } },
   ];
 
   return {

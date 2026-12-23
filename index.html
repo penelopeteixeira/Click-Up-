@@ -23,15 +23,23 @@
     <p id="aviso-teste" hidden>Modo de teste: as tarefas ficam só neste navegador. Para entrar com Google, abra pelo endereço do site.</p>
     <header>
       <h1>Click Upê</h1>
+      <nav id="abas" aria-label="Visualizações"></nav>
+      <button id="botao-formato" class="ferramenta">
+        <svg class="icone-lista" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/></svg>
+        <svg class="icone-quadro" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4h4v12H3zM8.5 4h4v8h-4zM14 4h3.5v10H14z"/></svg>
+        <span></span>
+      </button>
+      <button id="botao-filtros" class="ferramenta" aria-expanded="false" aria-controls="painel-filtros">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M6 10h8M8.5 15h3"/></svg>
+        <b></b><span>filtros</span>
+      </button>
       <input id="busca" type="search" placeholder="Pesquisar" aria-label="Pesquisar tarefas">
-      <button id="botao-nova" class="principal">+ Nova</button>
-      <button id="botao-sair" hidden>Sair</button>
+      <button id="botao-nova" class="principal" aria-label="Nova tarefa">+<span> Nova</span></button>
+      <details id="menu" hidden>
+        <summary aria-label="Mais opções">⋮</summary>
+        <button id="botao-sair">Sair</button>
+      </details>
     </header>
-    <nav id="abas" aria-label="Visualizações"></nav>
-    <div id="ferramentas">
-      <button id="botao-formato"></button>
-      <button id="botao-filtros" aria-expanded="false" aria-controls="painel-filtros"></button>
-    </div>
     <section id="painel-filtros" aria-label="Filtros" hidden></section>
     <main id="grupos"></main>
   </div>
