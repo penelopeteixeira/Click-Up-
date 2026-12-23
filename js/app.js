@@ -622,14 +622,34 @@
     campos.data.required = ehRotina;
     campos.intervalo.required = ehRotina;
     if (!ehRotina) return;
-    campos.data.min = hoje();
+    campos.data.min = data < hoje() ? data : hoje(); // mensal em atraso pode ser editada
     campos.data.value = data;
     campos.intervalo.value = recorrencia.intervalo;
     campos.tipo.value = recorrencia.tipo;
     for (const caixa of campos.dias) caixa.checked = (recorrencia.dias || [Regras.diaDaSemana(data)]).includes(Number(caixa.value));
+    mostrarMensal(recorrencia);
     mostrarDias();
   }
-  function mostrarDias() { $('#dias-da-semana').hidden = campos.tipo.value !== 'semanas'; }
+  function mostrarDias() {
+    $('#dias-da-semana').hidden = campos.tipo.value !== 'semanas';
+    $('#campo-mensal').hidden = campos.tipo.value !== 'meses';
+  }
+
+  // As opções dependem da data escolhida: dia 13 pode ser "no dia 13" ou "na 2ª quarta".
+  function mostrarMensal(recorrencia) {
+    if (!campos.data.value) return;
+    const opcoes = Regras.opcoesMensais(campos.data.value);
+    let escolhida = 0;
+    if (recorrencia?.tipo === 'meses') {
+      const { dia, semana, diaSemana } = recorrencia;
+      const atual = semana ? { semana, diaSemana } : { dia };
+      escolhida = opcoes.findIndex((o) => igual(o, atual));
+      if (escolhida < 0) { opcoes.unshift(atual); escolhida = 0; } // ex.: dia 30 em fevereiro
+    }
+    campos.mensal.replaceChildren(...opcoes.map((o) =>
+      el('option', { value: JSON.stringify(o), textContent: Regras.nomeDaOpcaoMensal(o) })));
+    campos.mensal.selectedIndex = escolhida;
+  }
 
   const lerEtiquetas = () =>
     [...new Set(campos.etiquetas.value.split(',').map((e) => e.trim()).filter(Boolean))];
@@ -679,11 +699,9 @@
       // A data precisa cair em um dos dias escolhidos.
       while (!recorrencia.dias.includes(Regras.diaDaSemana(data))) data = Regras.somarDias(data, 1);
     }
-    if (recorrencia.tipo === 'meses') {
-      // Mantém o "dia 31" original quando a data atual é o fim de um mês mais curto.
-      const original = editando?.recorrencia;
-      recorrencia.dia = original?.tipo === 'meses' && editando.data === data ? original.dia : Number(data.slice(8));
-    }
+    if (recorrencia.tipo === 'meses') Object.assign(recorrencia, JSON.parse(campos.mensal.value));
+    // Deixou de ser mensal com a data em atraso: vai para a próxima data do novo ritmo.
+    else if (data < hoje()) data = Regras.proximaData(data, recorrencia, Regras.somarDias(hoje(), -1));
     return { ...lido, data, recorrencia };
   }
 
@@ -713,6 +731,7 @@
   form.addEventListener('submit', (e) => { e.preventDefault(); salvarEditor(); });
   campos.status.addEventListener('change', () => mostrarRotina(editando || {}, campos.status.value));
   campos.tipo.addEventListener('change', mostrarDias);
+  campos.data.addEventListener('change', () => mostrarMensal());
   campos.etiquetas.addEventListener('input', sugerirEtiquetas);
   $('#editor-cancelar').addEventListener('click', () => editor.close());
   $('#editor-concluir').addEventListener('click', async () => {

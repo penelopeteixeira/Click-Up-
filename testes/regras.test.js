@@ -36,6 +36,34 @@ test('mensal no dia 31 usa o último dia e depois volta para o 31', () => {
   assert.equal(R.proximaData('2027-01-31', r, '2027-01-31'), '2027-02-28');
   assert.equal(R.proximaData('2027-02-28', r, '2027-02-28'), '2027-03-31');
 });
+test('primeira terça e segunda quarta do mês', () => {
+  const terca = { tipo: 'meses', intervalo: 1, semana: 1, diaSemana: 2 };
+  assert.equal(R.proximaData('2027-01-05', terca, '2027-01-05'), '2027-02-02');
+  const quarta = { tipo: 'meses', intervalo: 1, semana: 2, diaSemana: 3 };
+  assert.equal(R.proximaData('2027-01-13', quarta, '2027-01-20'), '2027-02-10');
+  assert.equal(R.proximaData('2027-12-08', quarta, '2027-12-08'), '2028-01-12');
+});
+test('última sexta do mês', () => {
+  const r = { tipo: 'meses', intervalo: 1, semana: -1, diaSemana: 5 };
+  assert.equal(R.proximaData('2027-01-29', r, '2027-01-29'), '2027-02-26');
+});
+test('último dia do mês a cada 2 meses', () => {
+  const r = { tipo: 'meses', intervalo: 2, dia: 31 };
+  assert.equal(R.proximaData('2026-12-31', r, '2026-12-31'), '2027-02-28');
+  assert.equal(R.proximaData('2027-02-28', r, '2027-02-28'), '2027-04-30');
+});
+test('mensal não feita espera em atraso, sem pular o mês', () => {
+  const t = tarefa({ status: 'programada', data: '2026-12-09', recorrencia: { tipo: 'meses', intervalo: 1, semana: 2, diaSemana: 3 } });
+  assert.equal(R.passouDoDia(t, HOJE), false);
+  assert.equal(R.passaNoFiltro(t, R.VISUALIZACOES_INICIAIS[0].filtros, HOJE), true);
+  assert.equal(R.proximaAoConcluir(t, HOJE), '2027-01-13');
+  assert.deepEqual(R.ajustarParaStatus(t, 'programada', HOJE), { data: t.data, recorrencia: t.recorrencia });
+});
+test('opções mensais de uma data', () => {
+  const nomes = (d) => R.opcoesMensais(d).map(R.nomeDaOpcaoMensal);
+  assert.deepEqual(nomes('2027-01-13'), ['no dia 13', 'na 2ª quarta']);
+  assert.deepEqual(nomes('2027-02-28'), ['no dia 28', 'no último dia do mês', 'no 4º domingo', 'no último domingo']);
+});
 test('a cada 3 dias mantém o ritmo', () => {
   assert.equal(R.proximaData('2026-12-15', { tipo: 'dias', intervalo: 3 }, HOJE), '2026-12-24');
 });

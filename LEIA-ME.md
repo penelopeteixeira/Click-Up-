@@ -45,6 +45,7 @@ No Chrome do Android, abra o site e toque em **⋮ > Adicionar à tela inicial >
 - Só **Daily Routine** e **Scheduled Routine** têm data, e sempre com repetição.
 - **Concluiu:** confete, registro em "Feito hoje" e reagendamento para a próxima data.
 - **O dia virou sem fazer:** fecha sem confete e reagenda para a próxima data. Fica no histórico do banco como `passou`.
+- **Mensais são exceção:** se o dia passar, continuam no quadro com a data original até serem feitas.
 - A troca acontece à meia-noite se o site estiver aberto, ou na próxima vez que alguém abrir.
 - Para o dia virar mais tarde, mude `horaDaVirada` em `js/config.js`. Com `4`, vira às 4h.
 

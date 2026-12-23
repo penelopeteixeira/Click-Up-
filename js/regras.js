@@ -48,6 +48,42 @@ const Regras = (() => {
   // { tipo: 'dias',    intervalo: 1 }
   // { tipo: 'semanas', intervalo: 1, dias: [1, 3, 5] }   0 = domingo
   // { tipo: 'meses',   intervalo: 1, dia: 31 }           mês curto usa o último dia
+  // { tipo: 'meses',   intervalo: 1, semana: 2, diaSemana: 3 }   segunda quarta; semana -1 = última
+
+  const ultimoDiaDoMes = (ano, mes) => new Date(Date.UTC(ano, mes, 0)).getUTCDate(); // mes de 1 a 12, ou além
+
+  // Número do dia em que a recorrência mensal cai naquele mês.
+  function ocorrenciaNoMes(ano, mes, recorrencia, diaPadrao) {
+    const ultimo = ultimoDiaDoMes(ano, mes);
+    const numero = (dia) => Math.round(Date.UTC(ano, mes - 1, dia) / DIA_MS);
+    if (!recorrencia.semana) return numero(Math.min(recorrencia.dia || diaPadrao, ultimo));
+    if (recorrencia.semana === -1) {
+      return numero(ultimo - ((diaDaSemana(paraTexto(numero(ultimo))) - recorrencia.diaSemana + 7) % 7));
+    }
+    const primeiro = 1 + ((recorrencia.diaSemana - diaDaSemana(paraTexto(numero(1))) + 7) % 7);
+    return numero(primeiro + (recorrencia.semana - 1) * 7);
+  }
+
+  // Jeitos de repetir por mês que combinam com a data: "no dia 13", "na 2ª quarta"...
+  function opcoesMensais(data) {
+    const [ano, mes, dia] = data.split('-').map(Number);
+    const ultimo = ultimoDiaDoMes(ano, mes);
+    const semana = Math.ceil(dia / 7);
+    return [
+      { dia },
+      dia === ultimo && dia < 31 && { dia: 31 },
+      semana < 5 && { semana, diaSemana: diaDaSemana(data) },
+      dia + 7 > ultimo && { semana: -1, diaSemana: diaDaSemana(data) },
+    ].filter(Boolean);
+  }
+
+  function nomeDaOpcaoMensal({ dia, semana, diaSemana }) {
+    if (!semana) return dia === 31 ? 'no último dia do mês' : `no dia ${dia}`;
+    const masculino = diaSemana === 0 || diaSemana === 6;
+    const nome = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'][diaSemana];
+    if (semana === -1) return masculino ? `no último ${nome}` : `na última ${nome}`;
+    return masculino ? `no ${semana}º ${nome}` : `na ${semana}ª ${nome}`;
+  }
 
   // Primeira ocorrência depois de `limite`, seguindo o ritmo que começa em `data`.
   function proximaData(data, recorrencia, limite) {
@@ -67,10 +103,8 @@ const Regras = (() => {
 
     if (recorrencia.tipo === 'meses') {
       const [ano, mes, dia] = data.split('-').map(Number);
-      const diaDesejado = recorrencia.dia || dia;
       for (let k = 0; ; k += intervalo) {
-        const ultimoDia = new Date(Date.UTC(ano, mes + k, 0)).getUTCDate();
-        const n = Math.round(Date.UTC(ano, mes - 1 + k, Math.min(diaDesejado, ultimoDia)) / DIA_MS);
+        const n = ocorrenciaNoMes(ano, mes + k, recorrencia, dia);
         if (n > fim) return paraTexto(n);
       }
     }
@@ -87,14 +121,16 @@ const Regras = (() => {
   const proximaAoPassar = (tarefa, dataDeHoje) =>
     proximaData(tarefa.data, tarefa.recorrencia, somarDias(dataDeHoje, -1));
 
+  // As mensais não pulam: ficam em atraso até serem feitas, senão só voltariam no mês seguinte.
   const passouDoDia = (tarefa, dataDeHoje) =>
-    ehRotina(tarefa.status) && Boolean(tarefa.data) && tarefa.data < dataDeHoje;
+    ehRotina(tarefa.status) && Boolean(tarefa.data) && tarefa.data < dataDeHoje
+    && tarefa.recorrencia?.tipo !== 'meses';
 
   function nomeDaRecorrencia(r) {
     if (!r) return '';
     const n = r.intervalo || 1;
     if (r.tipo === 'dias') return n === 1 ? 'todo dia' : `a cada ${n} dias`;
-    if (r.tipo === 'meses') return n === 1 ? 'todo mês' : `a cada ${n} meses`;
+    if (r.tipo === 'meses') return `${n === 1 ? 'todo mês' : `a cada ${n} meses`}, ${nomeDaOpcaoMensal(r)}`;
     const dias = (r.dias || []).map((d) => DIAS[d]).join(', ');
     return `${n === 1 ? 'toda semana' : `a cada ${n} semanas`}${dias ? ` (${dias})` : ''}`;
   }
@@ -102,6 +138,9 @@ const Regras = (() => {
   // Data e recorrência que uma tarefa precisa ter ao entrar em um status de rotina.
   function ajustarParaStatus(tarefa, status, dataDeHoje) {
     if (!ehRotina(status)) return {};
+    if (tarefa.status === status && tarefa.data && tarefa.recorrencia) {
+      return { data: tarefa.data, recorrencia: tarefa.recorrencia };
+    }
     let recorrencia = tarefa.recorrencia;
     const eraDiaria = recorrencia?.tipo === 'dias' && recorrencia.intervalo === 1;
     if (status === 'diaria' && !recorrencia) recorrencia = { tipo: 'dias', intervalo: 1 };
@@ -203,7 +242,7 @@ const Regras = (() => {
   return {
     STATUS, PRIORIDADES, DIAS, OPCOES_DE_DATA, VISUALIZACOES_INICIAIS,
     ehRotina, hoje, somarDias, diaDaSemana, nomeDaData,
-    proximaData, proximaAoConcluir, proximaAoPassar, passouDoDia, nomeDaRecorrencia, ajustarParaStatus,
+    proximaData, proximaAoConcluir, proximaAoPassar, passouDoDia, nomeDaRecorrencia, opcoesMensais, nomeDaOpcaoMensal, ajustarParaStatus,
     passaNoFiltro, statusVisiveis, contarRegras, semAcento,
   };
 })();
