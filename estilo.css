@@ -18,18 +18,22 @@ button.principal { background: #5b3df5; border-color: #5b3df5; color: #fff; }
 header { position: relative; flex: none; display: flex; gap: 6px; align-items: center; padding: 6px 12px; border-bottom: 1px solid #333; }
 header h1 { margin-right: 10px; }
 header button, #busca { padding: 5px 10px; }
-#abas { --antes: 0px; --depois: 0px; display: flex; gap: 2px; overflow-x: auto; min-width: 0; scrollbar-width: none; overscroll-behavior-x: contain; scroll-padding: 0 60px 0 28px;
-  mask-image: linear-gradient(to right, transparent, #000 var(--antes), #000 calc(100% - var(--depois)), transparent); }
+#abas { --antes: 0px; display: flex; gap: 2px; overflow-x: auto; min-width: 0; scrollbar-width: none; overscroll-behavior-x: contain; scroll-padding: 0 60px 0 28px;
+  mask-image: linear-gradient(to right, transparent, #000 var(--antes)); }
 #abas.mais-antes { --antes: 28px; }
 #abas button { flex: none; max-width: 200px; overflow: hidden; text-overflow: ellipsis; border: 0; background: none; white-space: nowrap; color: #bbb; }
 /* O + fica sempre à vista, e as abas passam por baixo dele. */
 #abas .nova-aba { position: sticky; right: 0; background: #111; }
 #abas.mais-depois .nova-aba { box-shadow: -10px 0 12px 4px #111; }
-#abas button[aria-current] { background: #2c2c2c; color: #fff; font-weight: 600; }
+.aba-atual { flex: none; display: flex; border-radius: 6px; background: #2c2c2c; }
+#abas [aria-current] { color: #fff; font-weight: 600; }
+#abas .opcoes-da-view { padding: 5px 9px 5px 5px; margin-left: -6px; }
+#abas .opcoes-da-view:hover { color: #fff; }
+#botao-views, #menu-views:not(:popover-open) { display: none; }
 .ferramenta { flex: none; display: flex; gap: 6px; align-items: center; border-color: transparent; background: none; color: #bbb; }
 #botao-formato { margin-left: 6px; }
 .ferramenta:hover, .ferramenta[aria-expanded=true] { background: #2c2c2c; color: #fff; }
-.ferramenta svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ferramenta svg, #botao-views svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 [data-para=lista] .icone-quadro, [data-para=quadro] .icone-lista { display: none; }
 #busca { flex: 0 0 clamp(150px, 17vw, 260px); min-width: 0; margin-left: auto; }
 #botao-nova { flex: none; white-space: nowrap; }
@@ -41,10 +45,43 @@ header button, #busca { padding: 5px 10px; }
 /* Janela estreita: os ícones bastam, e as abas não são cortadas. */
 @media (max-width: 900px) { .ferramenta span { display: none; } }
 
-#painel-filtros { flex: none; padding: 10px 12px; max-height: 55dvh; overflow-y: auto; display: grid; gap: 8px; }
-.grupo-filtro { border: 1px solid #444; border-radius: 8px; padding: 8px; display: grid; gap: 8px; }
-.regra { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.regra + .regra { border-top: 1px solid #333; padding-top: 8px; }
+/* Filtros: um painel flutuante com um cartão por grupo, lido da esquerda para a direita como uma frase. */
+#painel-filtros { position: fixed; z-index: 30; left: var(--x, 12px); top: var(--y, 56px); width: min(760px, calc(100vw - 24px)); max-height: calc(100dvh - var(--y, 56px) - 16px); overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 10px; padding: 14px 16px; background: #171717; border: 1px solid #3a3a3a; border-radius: 12px; box-shadow: 0 12px 40px #000c; font-size: .93rem; }
+#painel-filtros select, #menu-valores input { cursor: pointer; }
+#painel-filtros select, .regra .valor { width: 100%; min-width: 0; height: 38px; padding: 0 28px 0 10px; border-color: #444; border-radius: 8px; background: #101010 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23999' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E") right 6px center / 18px no-repeat; appearance: none; text-align: left; }
+#painel-filtros select:hover, .regra .valor:hover { border-color: #777; }
+#painel-filtros option { background: #1d1d1d; }
+.regra input.valor { padding-right: 10px; background-image: none; }
+.filtros-topo, .filtros-acoes { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+.filtros-topo h2 { margin: 0; font-size: 1rem; }
+.filtros-topo button { padding: 4px 10px; border-color: transparent; background: none; color: #bbb; }
+.perigo { border-color: #6b2f38; background: none; color: #ff8b95; white-space: nowrap; }
+.vazio { margin: 0; color: #999; }
+.linha-de-grupo:has(> .juncao) { display: grid; grid-template-columns: 66px minmax(0, 1fr); gap: 10px; align-items: center; }
+.juncao { color: #999; text-align: center; }
+.grupo-filtro { display: grid; gap: 8px; padding: 12px; border-radius: 10px; background: #242424; }
+.regra { display: grid; grid-template-columns: 128px 118px minmax(0, 1fr) 34px; gap: 8px; align-items: center; }
+.regra:has(> .juncao) { grid-template-columns: 66px 128px 118px minmax(0, 1fr) 34px; }
+.regra .valor span { white-space: nowrap; }
+.regra button.valor > span { display: flex; gap: 6px; align-items: center; overflow: hidden; }
+.regra i, #menu-valores i { flex: none; font-style: normal; }
+.escolhida { display: inline-flex; gap: 6px; align-items: center; margin-right: 4px; }
+.amostra { width: 12px; height: 12px; border-radius: 3px; }
+.lixeira { width: 34px; height: 34px; padding: 0; border-color: transparent; background: none; color: #999; }
+.lixeira::before { content: ''; display: block; height: 100%; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 5.5h13M8 5.5v-2h4v2M5 5.5l.7 11h8.6l.7-11M8.4 8.5v5M11.6 8.5v5'/%3E%3C/svg%3E") center / 19px no-repeat; }
+.lixeira:hover { color: #ff8b95; }
+.discreto { justify-self: start; padding: 4px 6px; border-color: transparent; background: none; color: #aaa; font-size: .88rem; }
+.discreto:hover { color: #fff; }
+#menu-valores, #menu-da-view { inset: auto; margin: 0; max-height: min(340px, calc(100dvh - 16px)); overflow-y: auto; padding: 6px; background: #2a2a2a; color: inherit; border: 1px solid #555; border-radius: 10px; box-shadow: 0 8px 28px #000c; font-size: .93rem; }
+#menu-da-view { min-width: 190px; }
+#menu-da-view:popover-open { display: grid; }
+#menu-da-view p { max-width: 240px; margin: 0; padding: 4px 10px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #999; font-size: .82rem; }
+#menu-da-view button { min-height: 38px; border: 0; background: none; text-align: left; }
+#menu-da-view button:hover { background: #383838; }
+#menu-valores label { display: flex; gap: 10px; align-items: center; min-height: 38px; padding: 4px 8px; border-radius: 6px; cursor: pointer; }
+#menu-valores label:hover { background: #383838; }
+#menu-valores input { flex: none; width: 17px; height: 17px; margin: 0; accent-color: #7c62ff; }
+
 .opcoes { display: flex; flex-wrap: wrap; gap: 6px; }
 .opcoes label { display: inline-flex; gap: 6px; align-items: center; border: 1px solid #555; border-radius: 6px; padding: 6px 8px; font-size: .9rem; cursor: pointer; }
 .opcoes label:has(:checked) { background: #35297a; border-color: #8f7bff; }
@@ -53,11 +90,17 @@ header button, #busca { padding: 5px 10px; }
 /* Os mesmos grupos viram quadro ou lista. */
 #grupos { flex: 1; min-height: 0; overflow: auto; padding: 8px 12px 16px; }
 .grupo { background: #191919; border-top: 3px solid var(--cor); border-radius: 8px; }
+.topo { display: flex; align-items: center; justify-content: space-between; padding-right: 6px; }
 .grupo h2 { font-size: .85rem; margin: 0; padding: 10px; text-transform: uppercase; display: flex; gap: 8px; }
+.mais { width: 30px; height: 30px; padding: 0; border-color: transparent; background: none; color: #bbb; font-size: 1.25rem; line-height: 1; }
+.mais:hover { background: #2c2c2c; color: #fff; }
+@media (pointer: coarse) { .mais { width: 40px; height: 40px; } }
 .grupo h2 span { color: #aaa; }
 .cartoes { padding: 0 8px; min-height: 48px; }
-.nova-rapida { padding: 8px; }
-.nova-rapida input { width: 100%; border-style: dashed; background: none; }
+.nova-rapida { padding: 0 8px 8px; }
+.nova-rapida input { width: 100%; border-color: #8f7bff; }
+.nova-rapida.fim { padding-top: 8px; }
+.nova-rapida.fim input:not(:focus) { border: 1px dashed #555; background: none; }
 .quadro { display: flex; gap: 12px; align-items: stretch; }
 .quadro .grupo { flex: 0 0 300px; display: flex; flex-direction: column; min-height: 0; }
 .quadro .cartoes { flex: 1; overflow-y: auto; }
@@ -85,7 +128,11 @@ header button, #busca { padding: 5px 10px; }
 }
 
 #editor { width: min(560px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow-y: auto; background: #1a1a1a; color: inherit; border: 1px solid #555; border-radius: 10px; padding: 16px; }
-#editor::backdrop { background: #000a; }
+#editor::backdrop, #janela-nome::backdrop { background: #000a; }
+#janela-nome { width: min(380px, calc(100vw - 32px)); background: #1a1a1a; color: inherit; border: 1px solid #555; border-radius: 12px; padding: 18px; }
+#janela-nome form { display: grid; gap: 14px; }
+#janela-nome h2 { margin: 0; font-size: 1.05rem; }
+#janela-nome .acoes { justify-content: flex-end; }
 #editor form { display: grid; gap: 12px; }
 #editor label { display: grid; gap: 4px; font-size: .9rem; color: #ccc; }
 #editor .opcoes label { display: inline-flex; }
@@ -101,19 +148,44 @@ header button, #busca { padding: 5px 10px; }
   .quadro { scroll-snap-type: x mandatory; overscroll-behavior-x: contain; }
   .quadro.arrastando { scroll-snap-type: none; }
   .quadro .grupo { flex-basis: 86vw; scroll-snap-align: center; scroll-snap-stop: always; }
-  header { gap: 2px; padding: 6px 8px; }
-  header h1, .ferramenta span, #botao-nova span { display: none; }
+  /* A barra desce para perto do polegar, e tudo que sai dela abre para cima. */
+  #tela-app { --barra: calc(53px + env(safe-area-inset-bottom, 0px)); }
+  header { order: 3; gap: 2px; height: var(--barra); padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid #333; border-bottom: 0; }
+  #painel-filtros { inset: auto 0 var(--barra); width: auto; max-height: calc(88dvh - var(--barra)); padding: 12px; border-width: 1px 0; border-radius: 16px 16px 0 0; }
+  .linha-de-grupo:has(> .juncao) { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .juncao { text-align: left; }
+  #painel-filtros .juncao select { width: 74px; }
+  .juncao.onde { display: none; }
+  /* Cada filtro em duas linhas: campo e condição em cima, valores embaixo. */
+  .regra, .regra:has(> .juncao) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px; }
+  .regra .juncao { grid-column: 1 / -1; }
+  .regra .valor { grid-column: 1 / -1; order: 1; }
+  .regra + .regra { padding-top: 4px; }
+  #painel-filtros select, .regra .valor, .filtros-topo button, .filtros-acoes button { height: 42px; }
+  .lixeira { width: 40px; height: 40px; }
+  .discreto { min-height: 40px; }
+  #menu-valores label, #menu-da-view button { min-height: 46px; }
+  #menu button { top: auto; bottom: calc(100% + 12px); }
+  #recado { bottom: calc(65px + env(safe-area-inset-bottom, 0px)); }
+  header h1, #abas, .ferramenta span, #botao-nova span { display: none; }
   header button, #menu summary { min-width: 40px; min-height: 40px; }
-  .ferramenta { justify-content: center; gap: 3px; padding: 5px 8px; }
+  .ferramenta { justify-content: center; gap: 3px; padding: 5px; }
   #menu summary { display: grid; place-content: center; padding: 0; min-width: 32px; }
-  #abas { margin-right: auto; scroll-padding: 0 8px; }
-  #abas.mais-depois { --depois: 28px; }
-  #abas button { max-width: 120px; }
-  /* Sem espaço para fixar o +: ele fica no fim da faixa. */
-  #abas .nova-aba { position: static; box-shadow: none; }
-  /* A busca é só uma lupa e se abre por cima da barra ao tocar. */
+  #botao-views { flex: 1; min-width: 0; display: flex; gap: 2px; padding: 5px 6px 5px 10px; font-size: .95rem; align-items: center; border-color: transparent; background: #2c2c2c; font-weight: 600; text-align: left; }
+  #botao-views span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #botao-views svg { flex: none; width: 15px; height: 15px; margin-left: auto; }
+  #menu-views { inset: auto auto calc(var(--barra) + 6px) 8px; margin: 0; width: min(280px, calc(100vw - 16px)); max-height: calc(100dvh - var(--barra) - 24px); overflow-y: auto; padding: 6px; background: #242424; color: inherit; border: 1px solid #555; border-radius: 12px; box-shadow: 0 6px 24px #000a; }
+  #menu-views:popover-open { display: grid; gap: 2px; }
+  #menu-views > div { display: flex; }
+  #menu-views > div > :first-child { flex: 1; min-width: 0; }
+  #menu-views .opcoes-da-view { flex: none; justify-content: center; width: 48px; padding: 0; color: #bbb; }
+  #menu-views button { display: flex; gap: 10px; align-items: center; min-height: 48px; padding: 8px 12px; border: 0; background: none; text-align: left; overflow-wrap: anywhere; }
+  #menu-views [aria-current] { background: #35297a; font-weight: 600; }
+  #menu-views [aria-current]::after { content: '✓'; margin-left: auto; }
+  #menu-views .nova-aba { border-top: 1px solid #444; border-radius: 0 0 6px 6px; color: #bbb; }
+  /* A busca é só uma lupa e se abre por cima da barra ao tocar. O teclado empurra a barra para cima. */
   #botao-formato { margin-left: 0; }
   #busca { flex: 0 0 40px; height: 40px; margin: 0; padding: 0 0 0 40px; border-color: transparent; cursor: pointer;
     background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23bbb' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='9' cy='9' r='5.5'/%3E%3Cpath d='M13.2 13.2 17 17'/%3E%3C/svg%3E") 10px center / 20px no-repeat; }
-  #busca:focus, #busca:not(:placeholder-shown) { position: absolute; z-index: 5; inset: 6px 8px; width: auto; border-color: #555; background-color: #1d1d1d; cursor: text; }
+  #busca:focus, #busca:not(:placeholder-shown) { position: absolute; z-index: 5; inset: 6px 8px auto; width: auto; border-color: #555; background-color: #1d1d1d; cursor: text; }
 }

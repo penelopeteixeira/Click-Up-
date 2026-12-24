@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
   <meta name="color-scheme" content="dark">
   <title>Click Upê</title>
   <meta name="theme-color" content="#111111">
@@ -24,6 +24,11 @@
     <header>
       <h1>Click Upê</h1>
       <nav id="abas" aria-label="Visualizações"></nav>
+      <button id="botao-views" popovertarget="menu-views">
+        <span></span>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 12.5 10 7.5l5 5"/></svg>
+      </button>
+      <nav id="menu-views" aria-label="Visualizações" popover></nav>
       <button id="botao-formato" class="ferramenta">
         <svg class="icone-lista" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/></svg>
         <svg class="icone-quadro" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4h4v12H3zM8.5 4h4v8h-4zM14 4h3.5v10H14z"/></svg>
@@ -41,6 +46,8 @@
       </details>
     </header>
     <section id="painel-filtros" aria-label="Filtros" hidden></section>
+    <div id="menu-valores" popover></div>
+    <div id="menu-da-view" popover></div>
     <main id="grupos"></main>
   </div>
 
@@ -73,6 +80,17 @@
         <button type="button" id="editor-cancelar">Cancelar</button>
         <button type="button" id="editor-concluir">✓ Concluir</button>
         <button type="submit" class="principal">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="janela-nome" aria-labelledby="titulo-nome">
+    <form method="dialog" autocomplete="off">
+      <h2 id="titulo-nome"></h2>
+      <input aria-label="Nome da visualização" placeholder="Ex.: Semana que vem" maxlength="60">
+      <div class="linha acoes">
+        <button type="button" class="cancelar">Cancelar</button>
+        <button type="submit" class="principal"></button>
       </div>
     </form>
   </dialog>

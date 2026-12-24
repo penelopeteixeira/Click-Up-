@@ -24,7 +24,8 @@
     tarefas: [], feitas: [], visualizacoes: [],
     abaAtual: localStorage.getItem('click-upe-aba'),
     busca: '',
-    rascunhos: {}, // texto digitado em "+ tarefa" que ainda não virou tarefa
+    novaEm: null,  // status com o campo de tarefa rápida aberto no topo da coluna
+    rascunhos: {}, // texto que ainda não virou tarefa, por campo: 'backlog-topo', 'backlog-fim'...
     dia: null,
   };
 
@@ -118,6 +119,7 @@
   const tarefaPorId = (id) => estado.tarefas.find((t) => t.id === id);
   const doStatus = (status) => estado.tarefas.filter((t) => t.status === status).sort((a, b) => a.ordem - b.ordem);
   const ordemNoFim = (status) => (doStatus(status).at(-1)?.ordem ?? 0) + 1;
+  const ordemNoComeco = (status) => (doStatus(status)[0]?.ordem ?? 2) - 1;
 
   async function criar(campos) {
     const tarefa = {
@@ -217,20 +219,73 @@
 
   const nomeDoStatus = (id) => STATUS.find((s) => s.id === id)?.nome || id;
 
-  async function novaVisualizacao() {
-    let nome = 'Nova visualização';
-    for (let n = 2; estado.visualizacoes.some((v) => v.nome === nome); n++) nome = `Nova visualização ${n}`;
-    const nova = {
-      id: crypto.randomUUID(), nome, tipo: 'quadro',
-      ordem: Math.max(0, ...estado.visualizacoes.map((v) => v.ordem)) + 1,
-      filtros: { juncao: 'e', grupos: [] },
-    };
-    estado.visualizacoes.push(nova);
-    abrirAba(nova.id);
-    $('#painel-filtros').hidden = false;
+  function novaVisualizacao() {
+    pedirNome('Nova visualização', '', 'Criar', async (nome) => {
+      const nova = {
+        id: crypto.randomUUID(), nome, tipo: 'quadro',
+        ordem: Math.max(0, ...estado.visualizacoes.map((v) => v.ordem)) + 1,
+        filtros: { juncao: 'e', grupos: [] },
+      };
+      estado.visualizacoes.push(nova);
+      abrirAba(nova.id);
+      $('#painel-filtros').hidden = false; // o próximo passo costuma ser filtrar
+      desenhar();
+      await gravar(() => banco.criarVisualizacoes([nova]));
+    });
+  }
+
+  function renomearVisualizacao(id) {
+    const { nome: atual } = estado.visualizacoes.find((v) => v.id === id);
+    pedirNome('Renomear visualização', atual, 'Salvar', (nome) => {
+      const v = estado.visualizacoes.find((x) => x.id === id); // pode ter recarregado enquanto a janela estava aberta
+      if (!v || nome === v.nome) return;
+      v.nome = nome;
+      desenharAbas();
+      gravar(() => banco.alterarVisualizacao(id, { nome }));
+    }, id);
+  }
+
+  function excluirVisualizacao(id) {
+    estado.visualizacoes = estado.visualizacoes.filter((v) => v.id !== id);
     desenhar();
-    $('#painel-filtros input').select();
-    await gravar(() => banco.criarVisualizacoes([nova]));
+    gravar(() => banco.excluirVisualizacao(id));
+  }
+
+  // Janela com um campo só, para criar e para renomear.
+  function pedirNome(titulo, valor, acao, fazer, id = null) {
+    const janela = $('#janela-nome');
+    const campo = janela.querySelector('input');
+    const conferir = () => {
+      const nome = campo.value.trim();
+      const repetido = estado.visualizacoes.some((v) => v.id !== id && v.nome === nome);
+      campo.setCustomValidity(!nome ? 'Escreva um nome.' : repetido ? 'Já existe uma visualização com esse nome.' : '');
+    };
+    janela.querySelector('h2').textContent = titulo;
+    janela.querySelector('.principal').textContent = acao;
+    campo.value = valor;
+    campo.oninput = conferir;
+    conferir();
+    janela.querySelector('form').onsubmit = () => fazer(campo.value.trim());
+    janela.querySelector('.cancelar').onclick = () => janela.close();
+    janela.showModal();
+    campo.select();
+  }
+
+  // Renomear e excluir, a partir do botão ⋯ ao lado do nome.
+  function abrirMenuDaView(id, botao) {
+    const r = botao.getBoundingClientRect();
+    const menu = $('#menu-da-view');
+    const { nome } = estado.visualizacoes.find((v) => v.id === id);
+    const excluir = estado.visualizacoes.length > 1 && botaoComConfirmacao('Excluir', () => { menu.hidePopover(); excluirVisualizacao(id); });
+    menu.replaceChildren(...[
+      el('p', { textContent: nome }),
+      el('button', { type: 'button', textContent: 'Renomear', onclick: () => { menu.hidePopover(); renomearVisualizacao(id); } }),
+      excluir,
+    ].filter(Boolean));
+    menu.showPopover();
+    const embaixo = r.bottom + 6 + menu.offsetHeight <= innerHeight - 8;
+    menu.style.left = `${Math.max(8, Math.min(r.left, innerWidth - menu.offsetWidth - 8))}px`;
+    menu.style.top = `${embaixo ? r.bottom + 6 : r.top - menu.offsetHeight - 6}px`;
   }
 
   function abrirAba(id) {
@@ -261,19 +316,40 @@
   function desenharAbas() {
     const abas = $('#abas');
     const rolagem = abas.scrollLeft;
+    const atual = visualizacao();
+    const botaoDaView = (v, aoEscolher) => el('button', {
+      type: 'button', textContent: v.nome, title: v.nome, 'aria-current': v === atual && 'page', onclick: aoEscolher,
+    });
+    const botaoDeOpcoes = (v) => el('button', {
+      type: 'button', className: 'opcoes-da-view', textContent: '⋯', title: 'Renomear ou excluir', 'aria-label': `Opções de ${v.nome}`,
+      onclick: (e) => abrirMenuDaView(v.id, e.currentTarget),
+    });
+    const botaoDeNova = (rotulo, aoEscolher) => el('button', {
+      type: 'button', className: 'nova-aba', textContent: rotulo, title: 'Nova visualização', 'aria-label': 'Nova visualização', onclick: aoEscolher,
+    });
+
+    // No computador, só a aba aberta mostra as opções.
     abas.replaceChildren(
-      ...estado.visualizacoes.map((v) => el('button', {
-        type: 'button', textContent: v.nome, title: v.nome, 'aria-current': v === visualizacao() && 'page',
-        onclick: () => abrirAba(v.id),
-      })),
-      el('button', { type: 'button', className: 'nova-aba', textContent: '+', title: 'Nova visualização', 'aria-label': 'Nova visualização', onclick: novaVisualizacao }),
+      ...estado.visualizacoes.map((v) => (v === atual
+        ? el('span', { className: 'aba-atual', ondblclick: () => renomearVisualizacao(v.id) }, botaoDaView(v), botaoDeOpcoes(v))
+        : botaoDaView(v, () => abrirAba(v.id)))),
+      botaoDeNova('+', novaVisualizacao),
     );
+    // No celular, as mesmas ações ficam em um menu que abre a partir da barra de baixo.
+    const menu = $('#menu-views');
+    menu.replaceChildren(
+      ...estado.visualizacoes.map((v) => el('div', {},
+        botaoDaView(v, () => { menu.hidePopover(); abrirAba(v.id); }), botaoDeOpcoes(v))),
+      botaoDeNova('+ Nova visualização', () => { menu.hidePopover(); novaVisualizacao(); }),
+    );
+    $('#botao-views span').textContent = atual.nome;
+    $('#botao-views').setAttribute('aria-label', `Visualização: ${atual.nome}`);
     abas.scrollLeft = rolagem;
     // Só ao trocar ou renomear a aba, para não desfazer a rolagem de quem está procurando outra.
     const aberta = `${visualizacao().id} ${visualizacao().nome}`;
     if (aberta !== abaMostrada && abas.clientWidth) {
       abaMostrada = aberta;
-      abas.querySelector('[aria-current]').scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      abas.querySelector('.aba-atual').scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
     marcarAbasEscondidas();
   }
@@ -321,9 +397,12 @@
 
   const CAMPOS = {
     data: { nome: 'Data', opcoes: () => OPCOES_DE_DATA },
-    status: { nome: 'Status', opcoes: () => STATUS },
+    status: { nome: 'Status', plural: 'status', opcoes: () => STATUS, marca: (o) => el('i', { className: 'amostra', style: `background: ${o.cor}` }) },
     etiquetas: { nome: 'Etiquetas', opcoes: () => etiquetasConhecidas().map((e) => ({ id: e, nome: e })) },
-    prioridade: { nome: 'Prioridade', opcoes: () => [...PRIORIDADES, { id: 'nenhuma', nome: 'Sem prioridade' }] },
+    prioridade: {
+      nome: 'Prioridade', plural: 'prioridades', opcoes: () => [...PRIORIDADES, { id: 'nenhuma', nome: 'Sem prioridade', cor: '#777' }],
+      marca: (o) => el('i', { style: `color: ${o.cor}`, textContent: '⚑' }),
+    },
     titulo: { nome: 'Título' },
   };
 
@@ -331,45 +410,65 @@
     'aria-label': rotulo, onchange: (e) => aoMudar(e.target.value),
   }, ...opcoes.map(([id, nome]) => el('option', { value: id, textContent: nome, selected: id === valor })));
 
+  // A coluna da esquerda, como em uma frase: "Onde", depois um E/OU que se escolhe uma vez e vale para os seguintes.
+  function desenharJuncao(posicao, rotulo, valor, aoMudar) {
+    if (posicao === 0) return el('span', { className: 'juncao onde', textContent: 'Onde' });
+    if (posicao > 1) return el('span', { className: 'juncao', textContent: valor === 'ou' ? 'OU' : 'E' });
+    return el('span', { className: 'juncao' }, seletor(rotulo, valor, [['e', 'E'], ['ou', 'OU']], aoMudar));
+  }
+
+  // O que já foi escolhido, resumido para caber no botão.
+  function resumirValor(regra) {
+    const campo = CAMPOS[regra.campo];
+    const escolhidas = campo.opcoes().filter((o) => regra.valor.includes(o.id));
+    if (!escolhidas.length) return [el('span', { className: 'vazio', textContent: 'Selecionar…' })];
+    if (regra.campo === 'data') return [escolhidas.map((o) => o.nome).join(', ')];
+    if (regra.campo === 'etiquetas') {
+      const resto = escolhidas.length - 2;
+      return [
+        ...escolhidas.slice(0, 2).map((o) => el('span', { className: 'etiqueta', textContent: o.nome })),
+        resto > 0 && `+${resto}`,
+      ].filter(Boolean);
+    }
+    if (escolhidas.length > 2) return [...escolhidas.map(campo.marca), `${escolhidas.length} ${campo.plural}`];
+    return escolhidas.map((o) => el('span', { className: 'escolhida' }, campo.marca(o), o.nome));
+  }
+
   function desenharFiltros() {
     const painel = $('#painel-filtros');
     if (painel.hidden) return painel.replaceChildren();
-    // Não apaga um nome ou texto que está sendo digitado.
-    if (painel.contains(document.activeElement) && document.activeElement.matches('input:not([type=checkbox])')) return;
+    // Não apaga um texto que está sendo digitado.
+    if (painel.contains(document.activeElement) && document.activeElement.matches('input')) return;
 
     const v = visualizacao();
     const { filtros } = v;
     const rolagem = painel.scrollTop;
-    const JUNCOES = [['e', 'E'], ['ou', 'OU']];
 
-    const desenharRegra = (grupo, regra) => {
-      const campo = CAMPOS[regra.campo];
+    const desenharRegra = (grupo, regra, g, r) => {
       const ehTexto = regra.campo === 'titulo';
-      const opcoes = campo.opcoes?.() || [];
+      const nomes = ehTexto ? '' : CAMPOS[regra.campo].opcoes().filter((o) => regra.valor.includes(o.id)).map((o) => o.nome).join(', ');
       return el('div', { className: 'regra' },
+        grupo.regras.length > 1 && desenharJuncao(r, 'Dentro do grupo', grupo.juncao,
+          (valor) => mudarFiltros(() => { grupo.juncao = valor; })),
         seletor('Campo', regra.campo, Object.entries(CAMPOS).map(([id, c]) => [id, c.nome]),
           (valor) => mudarFiltros(() => Object.assign(regra, { campo: valor, valor: [] }))),
         seletor('Condição', regra.op, ehTexto ? [['e', 'contém'], ['nao', 'não contém']] : [['e', 'é'], ['nao', 'não é']],
           (valor) => mudarFiltros(() => { regra.op = valor; })),
         ehTexto
           ? el('input', {
-              'aria-label': 'Texto', value: regra.valor[0] || '',
+              className: 'valor', 'aria-label': 'Texto', placeholder: 'Digite um texto', value: regra.valor[0] || '',
               onchange: (e) => { const texto = e.target.value.trim(); mudarFiltros(() => { regra.valor = texto ? [texto] : []; }); },
             })
-          : el('div', { className: 'opcoes' },
-              ...opcoes.map((o) => el('label', {},
-                el('input', {
-                  type: 'checkbox', checked: regra.valor.includes(o.id),
-                  onchange: (e) => mudarFiltros(() => {
-                    regra.valor = e.target.checked ? [...regra.valor, o.id] : regra.valor.filter((x) => x !== o.id);
-                  }),
-                }), o.nome)),
-              opcoes.length ? null : 'Nenhuma etiqueta criada ainda.'),
+          : el('button', {
+              type: 'button', className: 'valor', title: nomes, 'data-regra': `${g}-${r}`,
+              'aria-label': `Valores: ${nomes || 'nenhum'}`, 'aria-haspopup': 'true',
+              onclick: () => abrirValores(g, r),
+            }, el('span', {}, ...resumirValor(regra))),
         el('button', {
-          type: 'button', textContent: '✕', 'aria-label': 'Remover filtro',
+          type: 'button', className: 'lixeira', title: 'Remover filtro', 'aria-label': 'Remover filtro',
           onclick: () => mudarFiltros((f) => {
-            grupo.regras = grupo.regras.filter((r) => r !== regra);
-            f.grupos = f.grupos.filter((g) => g.regras.length);
+            grupo.regras = grupo.regras.filter((x) => x !== regra);
+            f.grupos = f.grupos.filter((x) => x.regras.length);
           }),
         }),
       );
@@ -377,60 +476,123 @@
 
     const regraNova = () => ({ campo: 'status', op: 'e', valor: [] });
     painel.replaceChildren(
-      el('div', { className: 'linha' },
+      el('div', { className: 'filtros-topo' },
+        el('h2', { textContent: 'Filtros' }),
+        el('button', { type: 'button', textContent: '✕', 'aria-label': 'Fechar filtros', onclick: fecharFiltros })),
+      ...filtros.grupos.map((grupo, g) => el('div', { className: 'linha-de-grupo' },
+        filtros.grupos.length > 1 && desenharJuncao(g, 'Entre os grupos', filtros.juncao,
+          (valor) => mudarFiltros((f) => { f.juncao = valor; })),
+        el('div', { className: 'grupo-filtro' },
+          ...grupo.regras.map((regra, r) => desenharRegra(grupo, regra, g, r)),
+          el('button', {
+            type: 'button', className: 'discreto', textContent: '+ Adicionar filtro agrupado',
+            onclick: () => mudarFiltros(() => { grupo.regras.push(regraNova()); }),
+          })),
+      )),
+      filtros.grupos.length ? '' : el('p', { className: 'vazio', textContent: 'Sem filtros: esta visualização mostra todas as tarefas.' }),
+      el('div', { className: 'filtros-acoes' },
+        el('button', {
+          type: 'button', textContent: '+ Adicionar filtro',
+          onclick: () => mudarFiltros((f) => { f.grupos.push({ juncao: 'e', regras: [regraNova()] }); }),
+        }),
+        filtros.grupos.length > 0 && botaoComConfirmacao('Apagar filtros', () => mudarFiltros((f) => { f.grupos = []; }), 'Apagar os filtros?')),
+    );
+    posicionarFiltros();
+    painel.scrollTop = rolagem;
+    desenharValores();
+  }
+
+  // No computador o painel flutua embaixo do botão. No celular o estilo o prende acima da barra.
+  function posicionarFiltros() {
+    const painel = $('#painel-filtros');
+    if (painel.hidden) return;
+    const r = $('#botao-filtros').getBoundingClientRect();
+    painel.style.setProperty('--x', `${Math.max(12, Math.min(r.left, innerWidth - painel.offsetWidth - 12))}px`);
+    painel.style.setProperty('--y', `${r.bottom + 8}px`);
+  }
+
+  function fecharFiltros() {
+    const painel = $('#painel-filtros');
+    // Sair do campo salva o que foi digitado nele.
+    if (painel.contains(document.activeElement)) document.activeElement.blur();
+    $('#menu-valores').hidePopover();
+    painel.hidden = true;
+    desenharFerramentas();
+    desenharFiltros();
+  }
+
+  // ---------- Menu com os valores de um filtro ----------
+
+  // Guarda a posição, e não a regra: ao recarregar do banco, as regras viram outros objetos.
+  let valores = null; // { view, g, r, campo }
+  let valoresAoTocar = '';
+
+  const regraDosValores = () => {
+    const v = visualizacao();
+    const regra = v.id === valores?.view && v.filtros.grupos[valores.g]?.regras[valores.r];
+    return regra && regra.campo === valores.campo ? regra : null;
+  };
+
+  function abrirValores(g, r) {
+    if (valoresAoTocar === `${g}-${r}`) return; // tocar de novo no mesmo botão só fecha
+    const v = visualizacao();
+    valores = { view: v.id, g, r, campo: v.filtros.grupos[g].regras[r].campo };
+    $('#menu-valores').replaceChildren();
+    $('#menu-valores').showPopover();
+    desenharValores();
+  }
+
+  function desenharValores() {
+    const menu = $('#menu-valores');
+    if (!menu.matches(':popover-open')) return;
+    const regra = regraDosValores();
+    const botao = regra && $(`#painel-filtros [data-regra="${valores.g}-${valores.r}"]`);
+    if (!botao) { menu.hidePopover(); return; }
+
+    const campo = CAMPOS[regra.campo];
+    const opcoes = campo.opcoes();
+    const caixas = [...menu.querySelectorAll('input')];
+    if (caixas.length && caixas.length === opcoes.length && caixas.every((c, i) => c.value === opcoes[i].id)) {
+      caixas.forEach((c) => { c.checked = regra.valor.includes(c.value); }); // mantém o foco e a rolagem
+    } else {
+      menu.replaceChildren(...opcoes.map((o) => el('label', {},
         el('input', {
-          'aria-label': 'Nome da visualização', value: v.nome, maxLength: 60,
+          type: 'checkbox', value: o.id, checked: regra.valor.includes(o.id),
           onchange: (e) => {
-            const nome = e.target.value.trim();
-            if (!nome || estado.visualizacoes.some((x) => x !== v && x.nome === nome)) {
-              avisar(nome ? 'Já existe uma visualização com esse nome.' : 'A visualização precisa de um nome.');
-              e.target.value = v.nome;
-              return;
-            }
-            v.nome = nome;
-            desenharAbas();
-            gravar(() => banco.alterarVisualizacao(v.id, { nome }));
+            const atual = regraDosValores();
+            if (!atual) return;
+            mudarFiltros(() => {
+              atual.valor = e.target.checked ? [...atual.valor, o.id] : atual.valor.filter((x) => x !== o.id);
+            });
           },
         }),
-        estado.visualizacoes.length > 1 && botaoComConfirmacao('Excluir visualização', () => {
-          estado.visualizacoes = estado.visualizacoes.filter((x) => x !== v);
-          desenhar();
-          gravar(() => banco.excluirVisualizacao(v.id));
-        }),
-      ),
-      ...(filtros.grupos.length > 1
-        ? [el('label', {}, 'Entre os grupos: ', seletor('Entre os grupos', filtros.juncao, JUNCOES,
-            (valor) => mudarFiltros((f) => { f.juncao = valor; })))]
-        : []),
-      ...filtros.grupos.map((grupo) => el('div', { className: 'grupo-filtro' },
-        grupo.regras.length > 1 && el('label', {}, 'Dentro do grupo: ', seletor('Dentro do grupo', grupo.juncao, JUNCOES,
-          (valor) => mudarFiltros(() => { grupo.juncao = valor; }))),
-        ...grupo.regras.map((regra) => desenharRegra(grupo, regra)),
-        el('div', {}, el('button', {
-          type: 'button', textContent: '+ filtro neste grupo',
-          onclick: () => mudarFiltros(() => { grupo.regras.push(regraNova()); }),
-        })),
-      )),
-      el('div', {}, el('button', {
-        type: 'button', textContent: '+ grupo de filtros',
-        onclick: () => mudarFiltros((f) => { f.grupos.push({ juncao: 'e', regras: [regraNova()] }); }),
-      })),
-    );
-    painel.scrollTop = rolagem;
+        campo.marca?.(o), regra.campo === 'etiquetas' ? el('span', { className: 'etiqueta', textContent: o.nome }) : o.nome)),
+      opcoes.length ? '' : el('p', { className: 'vazio', textContent: 'Nenhuma etiqueta criada ainda.' }));
+    }
+    posicionarValores(botao);
+  }
+
+  function posicionarValores(botao) {
+    const menu = $('#menu-valores');
+    const r = botao.getBoundingClientRect();
+    menu.style.width = `${Math.max(r.width, 230)}px`;
+    menu.style.left = `${Math.max(8, Math.min(r.left, innerWidth - menu.offsetWidth - 8))}px`;
+    const cabeEmbaixo = r.bottom + 4 + menu.offsetHeight <= innerHeight - 8;
+    menu.style.top = `${cabeEmbaixo ? r.bottom + 4 : Math.max(8, r.top - menu.offsetHeight - 4)}px`;
   }
 
   // Primeiro clique pede confirmação no próprio botão, o segundo executa.
-  function botaoComConfirmacao(nome, fazer) {
-    const botao = el('button', { type: 'button', textContent: nome });
-    armarConfirmacao(botao, nome, fazer);
+  function botaoComConfirmacao(nome, fazer, pergunta) {
+    const botao = el('button', { type: 'button', className: 'perigo', textContent: nome });
+    armarConfirmacao(botao, nome, fazer, pergunta);
     return botao;
   }
-  function armarConfirmacao(botao, nome, fazer) {
+  function armarConfirmacao(botao, nome, fazer, pergunta = 'Excluir mesmo?') {
     let relogio;
     const desarmar = () => { clearTimeout(relogio); relogio = null; botao.textContent = nome; };
     botao.addEventListener('click', () => {
       if (relogio) { desarmar(); fazer(); return; }
-      botao.textContent = 'Excluir mesmo?';
+      botao.textContent = pergunta;
       relogio = setTimeout(desarmar, 4000);
     });
   }
@@ -441,14 +603,14 @@
     const rolagens = new Map([...area.querySelectorAll('.cartoes')].map((c) => [c.dataset.status, c.scrollTop]));
     const foco = document.activeElement;
     const digitando = foco?.closest?.('.nova-rapida') && {
-      status: foco.dataset.status, inicio: foco.selectionStart, fim: foco.selectionEnd,
+      campo: foco.dataset.campo, inicio: foco.selectionStart, fim: foco.selectionEnd,
     };
     esconderPrevia();
 
     area.className = formato();
     const grupos = Regras.statusVisiveis(visualizacao().filtros).map((s) => {
       const tarefas = doStatus(s.id).filter(aparece);
-      return montarGrupo(s, tarefas.map(montarCartao), montarNovaRapida(s));
+      return montarGrupo(s, tarefas.map(montarCartao), true);
     });
     const feito = { id: 'feito', nome: 'Feito', cor: '#1fbf6b' };
     area.replaceChildren(...grupos, montarGrupo(feito, estado.feitas.map(montarFeita)));
@@ -460,7 +622,7 @@
     area.scrollLeft = rolagem.x;
     area.scrollTop = rolagem.y;
     if (digitando) {
-      const campo = area.querySelector(`.nova-rapida input[data-status="${digitando.status}"]`);
+      const campo = campoRapido(digitando.campo);
       campo?.focus({ preventScroll: true });
       campo?.setSelectionRange(digitando.inicio, digitando.fim);
     }
@@ -502,11 +664,20 @@
   }
   function largarDestino() { destino = null; }
 
-  function montarGrupo(status, cartoes, rodape) {
+  function montarGrupo(status, cartoes, aceitaNova) {
     const lista = el('div', { className: 'cartoes' }, ...cartoes);
     lista.dataset.status = status.id;
     const grupo = el('section', { className: 'grupo', 'aria-label': status.nome },
-      el('h2', {}, status.nome, el('span', { textContent: cartoes.length })), lista, rodape);
+      el('div', { className: 'topo' },
+        el('h2', {}, status.nome, el('span', { textContent: cartoes.length })),
+        aceitaNova && el('button', {
+          type: 'button', className: 'mais', textContent: '+', title: 'Nova tarefa aqui', 'aria-label': `Nova tarefa em ${status.nome}`,
+          onclick: () => abrirNovaRapida(status.id),
+        })),
+      aceitaNova && (estado.novaEm === status.id || estado.rascunhos[`${status.id}-topo`]) && montarNovaRapida(status, 'topo'),
+      lista,
+      // No celular o espaço é das tarefas: lá, só o + do topo.
+      aceitaNova && !telaPequena.matches && montarNovaRapida(status, 'fim'));
     grupo.style.setProperty('--cor', status.cor);
     return grupo;
   }
@@ -544,24 +715,43 @@
     el('span', { className: 'titulo', textContent: h.titulo }),
     el('button', { type: 'button', textContent: 'Desfazer', onclick: () => desfazer(h.id) }));
 
-  function montarNovaRapida(status) {
+  const campoRapido = (nome) => $(`.nova-rapida input[data-campo="${nome}"]`);
+
+  function abrirNovaRapida(status) {
+    estado.novaEm = status;
+    desenharGrupos();
+    campoRapido(`${status}-topo`)?.focus();
+  }
+
+  // Cada campo cria a tarefa do seu lado: o do topo põe em cima, o do fim põe embaixo.
+  function montarNovaRapida(status, lugar) {
+    const noTopo = lugar === 'topo';
+    const nome = `${status.id}-${lugar}`;
     const campo = el('input', {
-      placeholder: '+ tarefa', 'aria-label': `Nova tarefa em ${status.nome}`, maxLength: 300, enterKeyHint: 'done',
-      value: estado.rascunhos[status.id] || '',
-      oninput: (e) => { estado.rascunhos[status.id] = e.target.value; },
+      placeholder: noTopo ? 'Título da tarefa' : '+ tarefa', 'aria-label': `Nova tarefa no ${lugar} de ${status.nome}`,
+      maxLength: 300, enterKeyHint: 'done', value: estado.rascunhos[nome] || '',
+      oninput: (e) => { estado.rascunhos[nome] = e.target.value; },
+      onkeydown: (e) => { if (e.key === 'Escape') { delete estado.rascunhos[nome]; e.target.value = ''; e.target.blur(); } },
+      // Vazio, o campo do topo se fecha ao sair dele. O desenho da tela também tira o foco, mas o devolve em seguida.
+      onblur: () => noTopo && setTimeout(() => {
+        if (estado.novaEm !== status.id || estado.rascunhos[nome] || document.activeElement === campoRapido(nome)) return;
+        estado.novaEm = null;
+        campoRapido(nome)?.form.remove();
+      }),
     });
-    campo.dataset.status = status.id;
+    campo.dataset.campo = nome;
     return el('form', {
-      className: 'nova-rapida',
+      className: `nova-rapida ${lugar}`,
       onsubmit: async (e) => {
         e.preventDefault();
         const titulo = campo.value.trim();
         if (!titulo) return;
-        delete estado.rascunhos[status.id];
+        delete estado.rascunhos[nome];
         campo.value = '';
-        const tarefa = await criar({ titulo, status: status.id });
+        const ordem = (noTopo ? ordemNoComeco : ordemNoFim)(status.id);
+        const tarefa = await criar({ titulo, status: status.id, ordem });
         if (!tarefa) { // não salvou: devolve o texto para tentar de novo
-          estado.rascunhos[status.id] ||= titulo;
+          estado.rascunhos[nome] ||= titulo;
           desenhar();
           return;
         }
@@ -786,12 +976,32 @@
     desenhar();
   });
   $('#botao-filtros').addEventListener('click', () => {
-    $('#painel-filtros').hidden = !$('#painel-filtros').hidden;
+    if (!$('#painel-filtros').hidden) { fecharFiltros(); return; }
+    $('#painel-filtros').hidden = false;
     desenhar();
   });
+  $('#painel-filtros').addEventListener('scroll', desenharValores, { passive: true });
+  window.addEventListener('resize', () => { posicionarFiltros(); desenharValores(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !$('#painel-filtros').hidden && !editor.open && !$('#menu-valores').matches(':popover-open')) fecharFiltros();
+  });
+
+  // Tocar fora fecha o que estiver aberto. Se o toque caiu em uma tarefa, ele só fecha: não abre nem conclui nada.
+  let soFechar = false;
+  document.addEventListener('pointerdown', (e) => {
+    const menuAberto = $('#menu-views').matches(':popover-open') || $('#menu-da-view').matches(':popover-open') || $('#menu-valores').matches(':popover-open');
+    valoresAoTocar = $('#menu-valores').matches(':popover-open') ? `${valores.g}-${valores.r}` : '';
+    const foraDosFiltros = !$('#painel-filtros').hidden && !e.target.closest('#painel-filtros, #menu-valores, #botao-filtros, #recado');
+    soFechar = (menuAberto || foraDosFiltros) && Boolean(e.target.closest('#grupos'));
+    if (foraDosFiltros) fecharFiltros();
+  }, true);
+  document.addEventListener('click', (e) => {
+    if (soFechar && e.target.closest('#grupos')) { e.preventDefault(); e.stopPropagation(); }
+    soFechar = false;
+  }, true);
   document.addEventListener('scroll', esconderPrevia, true);
   document.addEventListener('pointerdown', () => { esconderPrevia(); largarDestino(); });
-  telaPequena.addEventListener('change', desenhar);
+  telaPequena.addEventListener('change', () => { $('#menu-views').hidePopover(); $('#menu-da-view').hidePopover(); desenhar(); });
 
   // Ao voltar para a página ou virar a meia-noite com ela aberta, atualiza tudo.
   document.addEventListener('visibilitychange', () => { if (!document.hidden) recarregar(); });

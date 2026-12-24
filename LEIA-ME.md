@@ -9,7 +9,7 @@ Tarefas pessoais no computador e no celular, com a mesma conta Google nos dois.
 
 ## Tarefas
 
-- **Criar:** escreva em **+ tarefa**, no fim de uma coluna, e tecle Enter. Para preencher tudo de uma vez, use **+ Nova** (no celular, o **+** roxo).
+- **Criar:** toque no **+** ao lado do nome do status, escreva o título e tecle Enter: a tarefa entra no topo. No computador, o **+ tarefa** do fim da coluna cria embaixo. Para preencher tudo de uma vez, use **+ Nova** (no celular, o **+** roxo).
 - **Editar ou excluir:** clique na tarefa.
 - **Mudar de status:** arraste para outra coluna. No celular, segure um instante antes de arrastar.
 - **Concluir:** use **Done ✅** ou arraste para **Feito**. Se foi sem querer, clique em **Desfazer**.
@@ -29,12 +29,13 @@ Só **Daily Routine** e **Scheduled Routine** têm data, e a data sempre se repe
 
 ## Visualizações e filtros
 
-Cada aba do topo é uma visualização, com seus próprios filtros.
+Cada visualização tem seus próprios filtros. No computador, elas são as abas do topo. No celular, ficam no menu com o nome da atual, na barra de baixo.
 
-- **Criar uma:** clique no **+** ao lado das abas.
-- **Filtrar, renomear ou excluir:** abra o botão de filtros, ao lado das abas. As mudanças são salvas sozinhas.
+- **Criar uma:** clique no **+** ao lado das abas ou, no celular, em **+ Nova visualização**, no fim do menu.
+- **Renomear ou excluir:** use o **⋯** ao lado do nome. No computador, dois cliques no nome também renomeiam.
+- **Filtrar:** abra o botão de filtros. As mudanças são salvas sozinhas, e tocar fora do painel fecha.
 - **Trocar entre quadro e lista:** use o botão à esquerda dos filtros.
-- **Pesquisar:** use o campo do topo (no celular, a lupa).
+- **Pesquisar:** use o campo **Pesquisar** (no celular, a lupa).
 
 ## Se algo der errado
 
